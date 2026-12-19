@@ -50,3 +50,28 @@ func TestTaskLifecycle(t *testing.T) {
 		t.Fatalf("get deleted: got %d, want 404", got)
 	}
 }
+
+func TestRequestIDIsReturned(t *testing.T) {
+	h := newRouter()
+	if call(h, "GET", "/healthz", "").Header().Get("X-Request-ID") == "" {
+		t.Fatal("missing generated X-Request-ID")
+	}
+	req := httptest.NewRequest("GET", "/healthz", nil)
+	req.Header.Set("X-Request-ID", "abc123")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if got := rec.Header().Get("X-Request-ID"); got != "abc123" {
+		t.Fatalf("X-Request-ID not propagated: got %q", got)
+	}
+}
+
+func TestMetricsEndpoint(t *testing.T) {
+	h := newRouter()
+	call(h, "GET", "/tasks", "")
+	body := call(h, "GET", "/metrics", "").Body.String()
+	for _, m := range []string{"http_requests_total", "http_request_duration_seconds_bucket"} {
+		if !strings.Contains(body, m) {
+			t.Errorf("metrics missing %q", m)
+		}
+	}
+}

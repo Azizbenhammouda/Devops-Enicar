@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"crypto/rand"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -10,6 +11,10 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promauto"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
 type Task struct {
@@ -24,6 +29,13 @@ type store struct {
 	tasks  map[string]Task
 }
 
+// Prometheus metrics, labelled by HTTP method and status code.
+var (
+	labels          = []string{"method", "code"}
+	requestCount    = promauto.NewCounterVec(prometheus.CounterOpts{Name: "http_requests_total", Help: "HTTP requests."}, labels)
+	requestDuration = promauto.NewHistogramVec(prometheus.HistogramOpts{Name: "http_request_duration_seconds", Help: "HTTP request duration."}, labels)
+)
+
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
 	port := cmp.Or(os.Getenv("PORT"), "8080")
@@ -37,12 +49,27 @@ func newRouter() http.Handler {
 	s := &store{tasks: map[string]Task{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, 200, map[string]string{"status": "ok"}) })
+	mux.Handle("GET /metrics", promhttp.Handler())
 	mux.HandleFunc("GET /tasks", s.list)
 	mux.HandleFunc("POST /tasks", s.create)
 	mux.HandleFunc("GET /tasks/{id}", s.task)
 	mux.HandleFunc("PATCH /tasks/{id}", s.task)
 	mux.HandleFunc("DELETE /tasks/{id}", s.task)
-	return mux
+	return withTracing(promhttp.InstrumentHandlerCounter(requestCount, promhttp.InstrumentHandlerDuration(requestDuration, mux)))
+}
+
+// withTracing tags each request with a trace ID (X-Request-ID) and logs it as JSON.
+func withTracing(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := r.Header.Get("X-Request-ID")
+		if id == "" || len(id) > 64 {
+			id = rand.Text()
+		}
+		w.Header().Set("X-Request-ID", id)
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		slog.Info("request", "trace_id", id, "method", r.Method, "path", r.URL.Path, "duration_ms", time.Since(start).Milliseconds())
+	})
 }
 
 func (s *store) list(w http.ResponseWriter, _ *http.Request) {
@@ -108,8 +135,8 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// fail logs the error and returns it as JSON.
+// fail logs the error with the request's trace ID and returns it as JSON.
 func fail(w http.ResponseWriter, code int, msg string) {
-	slog.Warn("request failed", "status", code, "error", msg)
+	slog.Warn("request failed", "trace_id", w.Header().Get("X-Request-ID"), "status", code, "error", msg)
 	writeJSON(w, code, map[string]string{"error": msg})
 }

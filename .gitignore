@@ -1,0 +1,5 @@
+/bin/
+/coverage.out
+/gosec.sarif
+/zap.html
+.env

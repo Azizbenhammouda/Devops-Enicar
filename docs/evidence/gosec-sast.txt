@@ -1,0 +1,17 @@
+[gosec] 2026/12/19 15:09:19 Including rules: default
+[gosec] 2026/12/19 15:09:19 Excluding rules: default
+[gosec] 2026/12/19 15:09:19 Including analyzers: default
+[gosec] 2026/12/19 15:09:19 Excluding analyzers: default
+[gosec] 2026/12/19 15:09:20 Import directory: <repo>\cmd\server
+[gosec] 2026/12/19 15:09:33 Checking package: main
+[gosec] 2026/12/19 15:09:33 Checking file: <repo>\cmd\server\main.go
+Results:
+
+
+Summary:
+  Gosec  : dev
+  Files  : 1
+  Lines  : 142
+  Nosec  : 0
+  Issues : 0
+

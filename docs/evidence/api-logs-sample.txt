@@ -1,0 +1,12 @@
+{"time":"2026-12-19T14:31:04.228977506Z","level":"INFO","msg":"request","trace_id":"VZC42H5QBG2EFQMDRFUQZZVOE3","method":"GET","path":"/tasks/296","duration_ms":0}
+{"time":"2026-12-19T14:31:04.957605203Z","level":"INFO","msg":"request","trace_id":"K7F4O5RC26W6JXYF5L6X7N5GVE","method":"POST","path":"/tasks","duration_ms":0}
+{"time":"2026-12-19T14:31:05.246028244Z","level":"INFO","msg":"request","trace_id":"N5A2TFIZUARDGNY6MIWY3GJFHW","method":"GET","path":"/tasks","duration_ms":0}
+{"time":"2026-12-19T14:31:05.547549854Z","level":"WARN","msg":"request failed","trace_id":"S42SE7UU3MX4M2G5Z4RJPVSQXX","status":404,"error":"task not found"}
+{"time":"2026-12-19T14:31:05.547669331Z","level":"INFO","msg":"request","trace_id":"S42SE7UU3MX4M2G5Z4RJPVSQXX","method":"GET","path":"/tasks/298","duration_ms":0}
+{"time":"2026-12-19T14:31:06.264318754Z","level":"INFO","msg":"request","trace_id":"JQ5KE2QWTMFDB5Z6SCKAZRRGDC","method":"POST","path":"/tasks","duration_ms":0}
+{"time":"2026-12-19T14:31:06.551421671Z","level":"INFO","msg":"request","trace_id":"J3ILX4UBSFDFNPPU7NIW24VW4V","method":"GET","path":"/tasks","duration_ms":0}
+{"time":"2026-12-19T14:31:06.852625271Z","level":"WARN","msg":"request failed","trace_id":"5JFPN34LKEL2VT6E5WBZFBCKHI","status":404,"error":"task not found"}
+{"time":"2026-12-19T14:31:06.852717625Z","level":"INFO","msg":"request","trace_id":"5JFPN34LKEL2VT6E5WBZFBCKHI","method":"GET","path":"/tasks/300","duration_ms":0}
+{"time":"2026-12-19T14:31:07.133597384Z","level":"INFO","msg":"request","trace_id":"PJ3KLMGYIWMTKHPIP77QSE2IRV","method":"PATCH","path":"/tasks/150","duration_ms":0}
+{"time":"2026-12-19T14:31:07.847077969Z","level":"WARN","msg":"request failed","trace_id":"demo-trace-42","status":404,"error":"task not found"}
+{"time":"2026-12-19T14:31:07.847232694Z","level":"INFO","msg":"request","trace_id":"demo-trace-42","method":"GET","path":"/tasks/99999","duration_ms":0}

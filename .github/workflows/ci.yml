@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  security-events: write
 
 jobs:
   test:
@@ -21,8 +22,63 @@ jobs:
       - run: go test -race ./...
       - run: go vet ./...
 
+  sast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      # Installed with the job's Go toolchain: the gosec Docker action ships an
+      # older Go that cannot load this module and fails without scanning.
+      - name: Scan source with gosec
+        run: |
+          go install github.com/securego/gosec/v2/cmd/gosec@v2.30.0
+          gosec -fmt sarif -out gosec.sarif -stdout -verbose text ./...
+      - name: Upload gosec results
+        if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: gosec.sarif
+
+  dast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Start API
+        run: |
+          go run ./cmd/server > server.log 2>&1 &
+          for attempt in {1..30}; do
+            if curl --fail http://localhost:8080/healthz; then break; fi
+            sleep 1
+          done
+          curl --fail http://localhost:8080/healthz
+      - name: Scan running API with OWASP ZAP
+        run: |
+          docker run --rm --add-host host.docker.internal:host-gateway \
+            -v "$PWD:/zap/wrk/:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t http://host.docker.internal:8080/tasks -I -r zap.html
+      - name: Send sample requests (log and trace evidence)
+        if: always()
+        run: |
+          curl -s -H "X-Request-ID: demo-trace-1" -X POST localhost:8080/tasks -d '{"title":"demo"}'
+          curl -s localhost:8080/tasks
+          curl -s localhost:8080/tasks/does-not-exist
+          curl -s localhost:8080/metrics | grep '^http_' > metrics.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dast-and-observability-evidence
+          path: |
+            zap.html
+            server.log
+            metrics.txt
+
   image:
-    needs: [test]
+    needs: [test, sast, dast]
     runs-on: ubuntu-latest
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -30,6 +86,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build container
         run: docker build --tag devops-enicar:${{ github.sha }} .
+      - name: Scan container with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: devops-enicar:${{ github.sha }}
+          format: table
+          exit-code: "1"
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
       - uses: docker/setup-buildx-action@v3
       # Publishes on pushes to main (latest + commit SHA) and on v* tags.
       # Skipped when the DOCKERHUB_USERNAME / DOCKERHUB_TOKEN secrets are not set.
